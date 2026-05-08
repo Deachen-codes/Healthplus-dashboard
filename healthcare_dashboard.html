@@ -1,0 +1,586 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8"/>
+<meta name="viewport" content="width=device-width, initial-scale=1.0"/>
+<title>HealthPulse — Interactive Healthcare Dashboard</title>
+<script src="https://cdnjs.cloudflare.com/ajax/libs/Chart.js/4.4.1/chart.umd.min.js"></script>
+<link href="https://fonts.googleapis.com/css2?family=Syne:wght@400;600;700;800&family=DM+Sans:ital,wght@0,300;0,400;0,500;1,300&display=swap" rel="stylesheet"/>
+<style>
+  :root {
+    --bg: #0a0f1e;
+    --surface: #111827;
+    --surface2: #1a2235;
+    --border: #1f2d45;
+    --accent: #00d4ff;
+    --accent2: #7c3aed;
+    --accent3: #10b981;
+    --accent4: #f59e0b;
+    --accent5: #ef4444;
+    --text: #e2e8f0;
+    --text2: #94a3b8;
+    --text3: #64748b;
+    --glow: 0 0 20px rgba(0,212,255,0.15);
+  }
+  * { margin:0; padding:0; box-sizing:border-box; }
+  body {
+    background: var(--bg);
+    color: var(--text);
+    font-family: 'DM Sans', sans-serif;
+    min-height: 100vh;
+    background-image: radial-gradient(ellipse at 10% 20%, rgba(124,58,237,0.08) 0%, transparent 50%),
+                      radial-gradient(ellipse at 90% 80%, rgba(0,212,255,0.06) 0%, transparent 50%);
+  }
+
+  /* HEADER */
+  header {
+    padding: 20px 32px;
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    border-bottom: 1px solid var(--border);
+    background: rgba(17,24,39,0.8);
+    backdrop-filter: blur(12px);
+    position: sticky; top: 0; z-index: 100;
+  }
+  .logo { display:flex; align-items:center; gap:10px; }
+  .logo-icon {
+    width:36px; height:36px;
+    background: linear-gradient(135deg, var(--accent), var(--accent2));
+    border-radius:10px;
+    display:flex; align-items:center; justify-content:center;
+    font-size:18px;
+  }
+  .logo-text { font-family:'Syne',sans-serif; font-size:20px; font-weight:800; letter-spacing:-0.5px; }
+  .logo-text span { color: var(--accent); }
+  .header-meta { font-size:13px; color:var(--text3); }
+  .live-badge {
+    display:inline-flex; align-items:center; gap:6px;
+    background: rgba(16,185,129,0.1); border:1px solid rgba(16,185,129,0.3);
+    padding:4px 12px; border-radius:20px; font-size:12px; color:var(--accent3);
+    font-family:'Syne',sans-serif; font-weight:600;
+  }
+  .live-dot { width:6px; height:6px; background:var(--accent3); border-radius:50%; animation: pulse 2s infinite; }
+  @keyframes pulse { 0%,100%{opacity:1} 50%{opacity:0.4} }
+
+  /* FILTERS */
+  .filters-bar {
+    padding: 16px 32px;
+    display:flex; gap:12px; flex-wrap:wrap; align-items:center;
+    border-bottom: 1px solid var(--border);
+    background: var(--surface);
+  }
+  .filter-label { font-size:12px; color:var(--text3); font-family:'Syne',sans-serif; font-weight:600; text-transform:uppercase; letter-spacing:0.5px; margin-right:4px; }
+  select, .filter-btn {
+    background: var(--surface2); border:1px solid var(--border);
+    color: var(--text); padding:7px 14px; border-radius:8px;
+    font-family:'DM Sans',sans-serif; font-size:13px; cursor:pointer;
+    outline:none; transition:all 0.2s;
+  }
+  select:hover, .filter-btn:hover { border-color: var(--accent); box-shadow: var(--glow); }
+  .filter-btn.active { background: rgba(0,212,255,0.1); border-color:var(--accent); color:var(--accent); }
+  .filter-divider { width:1px; height:24px; background:var(--border); }
+
+  /* MAIN LAYOUT */
+  main { padding: 28px 32px; display:flex; flex-direction:column; gap:24px; }
+
+  /* KPI CARDS */
+  .kpi-grid { display:grid; grid-template-columns:repeat(4,1fr); gap:16px; }
+  .kpi-card {
+    background: var(--surface);
+    border: 1px solid var(--border);
+    border-radius:16px; padding:22px;
+    position:relative; overflow:hidden;
+    transition: transform 0.2s, box-shadow 0.2s;
+    animation: fadeUp 0.5s ease both;
+  }
+  .kpi-card:hover { transform:translateY(-3px); box-shadow:0 8px 32px rgba(0,0,0,0.3); }
+  .kpi-card::before {
+    content:''; position:absolute; top:0; left:0; right:0; height:3px;
+  }
+  .kpi-card.blue::before { background:linear-gradient(90deg,var(--accent),transparent); }
+  .kpi-card.purple::before { background:linear-gradient(90deg,var(--accent2),transparent); }
+  .kpi-card.green::before { background:linear-gradient(90deg,var(--accent3),transparent); }
+  .kpi-card.amber::before { background:linear-gradient(90deg,var(--accent4),transparent); }
+  .kpi-label { font-size:12px; color:var(--text3); font-family:'Syne',sans-serif; font-weight:600; text-transform:uppercase; letter-spacing:0.5px; margin-bottom:8px; }
+  .kpi-value { font-family:'Syne',sans-serif; font-size:32px; font-weight:800; line-height:1; margin-bottom:6px; }
+  .kpi-card.blue .kpi-value { color:var(--accent); }
+  .kpi-card.purple .kpi-value { color:var(--accent2); }
+  .kpi-card.green .kpi-value { color:var(--accent3); }
+  .kpi-card.amber .kpi-value { color:var(--accent4); }
+  .kpi-change { font-size:12px; display:flex; align-items:center; gap:4px; }
+  .kpi-change.up { color:var(--accent3); }
+  .kpi-change.down { color:var(--accent5); }
+  .kpi-icon { position:absolute; right:18px; top:50%; transform:translateY(-50%); font-size:36px; opacity:0.1; }
+
+  /* CHARTS ROW */
+  .charts-row { display:grid; grid-template-columns:2fr 1fr; gap:16px; }
+  .charts-row2 { display:grid; grid-template-columns:1fr 1fr 1fr; gap:16px; }
+
+  /* CHART CARD */
+  .chart-card {
+    background: var(--surface);
+    border: 1px solid var(--border);
+    border-radius:16px; padding:22px;
+    animation: fadeUp 0.6s ease both;
+  }
+  .chart-card-header { display:flex; align-items:center; justify-content:space-between; margin-bottom:18px; }
+  .chart-title { font-family:'Syne',sans-serif; font-size:15px; font-weight:700; }
+  .chart-subtitle { font-size:12px; color:var(--text3); margin-top:2px; }
+  .chart-badge {
+    font-size:11px; padding:3px 10px; border-radius:20px;
+    font-family:'Syne',sans-serif; font-weight:600;
+  }
+  .chart-badge.blue { background:rgba(0,212,255,0.1); color:var(--accent); }
+  .chart-badge.green { background:rgba(16,185,129,0.1); color:var(--accent3); }
+  .chart-badge.purple { background:rgba(124,58,237,0.1); color:var(--accent2); }
+  .chart-badge.amber { background:rgba(245,158,11,0.1); color:var(--accent4); }
+
+  .chart-container { position:relative; }
+
+  /* TABLE */
+  .table-card {
+    background: var(--surface);
+    border: 1px solid var(--border);
+    border-radius:16px; padding:22px;
+    animation: fadeUp 0.7s ease both;
+  }
+  table { width:100%; border-collapse:collapse; }
+  thead th {
+    font-family:'Syne',sans-serif; font-size:11px; font-weight:600;
+    text-transform:uppercase; letter-spacing:0.5px; color:var(--text3);
+    padding:10px 14px; text-align:left; border-bottom:1px solid var(--border);
+  }
+  tbody tr { transition:background 0.2s; cursor:default; }
+  tbody tr:hover { background:rgba(255,255,255,0.02); }
+  tbody td { padding:11px 14px; font-size:13px; border-bottom:1px solid rgba(31,45,69,0.5); }
+  .status-badge {
+    display:inline-block; padding:3px 10px; border-radius:20px; font-size:11px;
+    font-family:'Syne',sans-serif; font-weight:600;
+  }
+  .status-badge.admitted { background:rgba(0,212,255,0.1); color:var(--accent); }
+  .status-badge.discharged { background:rgba(16,185,129,0.1); color:var(--accent3); }
+  .status-badge.critical { background:rgba(239,68,68,0.1); color:var(--accent5); }
+  .status-badge.observation { background:rgba(245,158,11,0.1); color:var(--accent4); }
+
+  /* SEARCH */
+  .search-input {
+    background: var(--surface2); border:1px solid var(--border);
+    color:var(--text); padding:7px 14px 7px 36px; border-radius:8px;
+    font-family:'DM Sans',sans-serif; font-size:13px; outline:none;
+    width:220px; transition:all 0.2s;
+  }
+  .search-input:focus { border-color:var(--accent); box-shadow:var(--glow); }
+  .search-wrap { position:relative; }
+  .search-icon { position:absolute; left:10px; top:50%; transform:translateY(-50%); color:var(--text3); font-size:14px; }
+
+  /* RISK METER */
+  .risk-grid { display:grid; grid-template-columns:1fr 1fr; gap:10px; margin-top:8px; }
+  .risk-item { display:flex; flex-direction:column; gap:5px; }
+  .risk-label-row { display:flex; justify-content:space-between; font-size:12px; }
+  .risk-label { color:var(--text2); }
+  .risk-val { font-family:'Syne',sans-serif; font-weight:700; }
+  .risk-bar-bg { height:6px; background:var(--border); border-radius:3px; overflow:hidden; }
+  .risk-bar { height:6px; border-radius:3px; transition:width 0.8s ease; }
+
+  @keyframes fadeUp { from{opacity:0;transform:translateY(16px)} to{opacity:1;transform:translateY(0)} }
+
+  /* SCROLLBAR */
+  ::-webkit-scrollbar { width:6px; }
+  ::-webkit-scrollbar-track { background:var(--bg); }
+  ::-webkit-scrollbar-thumb { background:var(--border); border-radius:3px; }
+
+  @media(max-width:900px) {
+    .kpi-grid { grid-template-columns:repeat(2,1fr); }
+    .charts-row { grid-template-columns:1fr; }
+    .charts-row2 { grid-template-columns:1fr; }
+    main { padding:16px; }
+    header { padding:14px 16px; }
+    .filters-bar { padding:12px 16px; }
+  }
+</style>
+</head>
+<body>
+
+<header>
+  <div class="logo">
+    <div class="logo-icon">🏥</div>
+    <div class="logo-text">Health<span>Pulse</span></div>
+  </div>
+  <div style="text-align:center">
+    <div style="font-family:'Syne',sans-serif;font-size:13px;font-weight:600;color:var(--text2)">City General Hospital — Analytics Dashboard</div>
+    <div class="header-meta">Synthetic Dataset · Academic Assessment 5</div>
+  </div>
+  <div class="live-badge"><div class="live-dot"></div> Live Monitoring</div>
+</header>
+
+<!-- FILTERS -->
+<div class="filters-bar">
+  <span class="filter-label">Filter by:</span>
+  <select id="deptFilter" onchange="applyFilters()">
+    <option value="all">All Departments</option>
+    <option value="Cardiology">Cardiology</option>
+    <option value="Neurology">Neurology</option>
+    <option value="Orthopedics">Orthopedics</option>
+    <option value="Pediatrics">Pediatrics</option>
+    <option value="Oncology">Oncology</option>
+    <option value="Emergency">Emergency</option>
+  </select>
+  <select id="monthFilter" onchange="applyFilters()">
+    <option value="all">All Months</option>
+    <option value="Jan">January</option>
+    <option value="Feb">February</option>
+    <option value="Mar">March</option>
+    <option value="Apr">April</option>
+    <option value="May">May</option>
+    <option value="Jun">June</option>
+  </select>
+  <select id="statusFilter" onchange="applyFilters()">
+    <option value="all">All Statuses</option>
+    <option value="Admitted">Admitted</option>
+    <option value="Discharged">Discharged</option>
+    <option value="Critical">Critical</option>
+    <option value="Observation">Observation</option>
+  </select>
+  <div class="filter-divider"></div>
+  <span class="filter-label">View:</span>
+  <button class="filter-btn active" onclick="setView('overview',this)">Overview</button>
+  <button class="filter-btn" onclick="setView('trends',this)">Trends</button>
+</div>
+
+<main>
+
+  <!-- KPI CARDS -->
+  <div class="kpi-grid">
+    <div class="kpi-card blue">
+      <div class="kpi-label">Total Patients</div>
+      <div class="kpi-value" id="kpi-patients">1,248</div>
+      <div class="kpi-change up" id="kpi-patients-change">▲ 8.3% vs last month</div>
+      <div class="kpi-icon">👥</div>
+    </div>
+    <div class="kpi-card purple">
+      <div class="kpi-label">Avg. Stay (Days)</div>
+      <div class="kpi-value" id="kpi-stay">4.7</div>
+      <div class="kpi-change down" id="kpi-stay-change">▼ 0.4 days improved</div>
+      <div class="kpi-icon">🛏</div>
+    </div>
+    <div class="kpi-card green">
+      <div class="kpi-label">Recovery Rate</div>
+      <div class="kpi-value" id="kpi-recovery">87%</div>
+      <div class="kpi-change up" id="kpi-recovery-change">▲ 3.1% this quarter</div>
+      <div class="kpi-icon">💚</div>
+    </div>
+    <div class="kpi-card amber">
+      <div class="kpi-label">Bed Occupancy</div>
+      <div class="kpi-value" id="kpi-beds">73%</div>
+      <div class="kpi-change up" id="kpi-beds-change">▲ 5% from last week</div>
+      <div class="kpi-icon">📊</div>
+    </div>
+  </div>
+
+  <!-- CHARTS ROW 1 -->
+  <div class="charts-row">
+    <!-- Monthly Admissions Line Chart -->
+    <div class="chart-card">
+      <div class="chart-card-header">
+        <div>
+          <div class="chart-title">Monthly Admissions & Discharges</div>
+          <div class="chart-subtitle">Jan – Jun 2025 · Filterable by department</div>
+        </div>
+        <span class="chart-badge blue">Line Graph</span>
+      </div>
+      <div class="chart-container"><canvas id="lineChart" height="200"></canvas></div>
+    </div>
+    <!-- Department Pie -->
+    <div class="chart-card">
+      <div class="chart-card-header">
+        <div>
+          <div class="chart-title">Patients by Department</div>
+          <div class="chart-subtitle">Click segments to drill-down</div>
+        </div>
+        <span class="chart-badge purple">Pie Chart</span>
+      </div>
+      <div class="chart-container"><canvas id="pieChart" height="200"></canvas></div>
+    </div>
+  </div>
+
+  <!-- CHARTS ROW 2 -->
+  <div class="charts-row2">
+    <!-- Bar chart -->
+    <div class="chart-card">
+      <div class="chart-card-header">
+        <div>
+          <div class="chart-title">Diagnosis Frequency</div>
+          <div class="chart-subtitle">Top conditions treated</div>
+        </div>
+        <span class="chart-badge green">Bar Chart</span>
+      </div>
+      <div class="chart-container"><canvas id="barChart" height="230"></canvas></div>
+    </div>
+    <!-- Age distribution -->
+    <div class="chart-card">
+      <div class="chart-card-header">
+        <div>
+          <div class="chart-title">Age Group Distribution</div>
+          <div class="chart-subtitle">Patient demographics</div>
+        </div>
+        <span class="chart-badge amber">Bar Chart</span>
+      </div>
+      <div class="chart-container"><canvas id="ageChart" height="230"></canvas></div>
+    </div>
+    <!-- Risk indicators -->
+    <div class="chart-card">
+      <div class="chart-card-header">
+        <div>
+          <div class="chart-title">Risk Indicators</div>
+          <div class="chart-subtitle">Current hospital metrics</div>
+        </div>
+        <span class="chart-badge blue">KPI Meters</span>
+      </div>
+      <div class="risk-grid" id="riskGrid">
+        <div class="risk-item">
+          <div class="risk-label-row"><span class="risk-label">ICU Occupancy</span><span class="risk-val" style="color:var(--accent5)">82%</span></div>
+          <div class="risk-bar-bg"><div class="risk-bar" style="width:82%;background:var(--accent5)"></div></div>
+        </div>
+        <div class="risk-item">
+          <div class="risk-label-row"><span class="risk-label">Staff Ratio</span><span class="risk-val" style="color:var(--accent3)">91%</span></div>
+          <div class="risk-bar-bg"><div class="risk-bar" style="width:91%;background:var(--accent3)"></div></div>
+        </div>
+        <div class="risk-item">
+          <div class="risk-label-row"><span class="risk-label">ER Wait (min)</span><span class="risk-val" style="color:var(--accent4)">24</span></div>
+          <div class="risk-bar-bg"><div class="risk-bar" style="width:48%;background:var(--accent4)"></div></div>
+        </div>
+        <div class="risk-item">
+          <div class="risk-label-row"><span class="risk-label">Mortality Rate</span><span class="risk-val" style="color:var(--accent)">2.1%</span></div>
+          <div class="risk-bar-bg"><div class="risk-bar" style="width:21%;background:var(--accent)"></div></div>
+        </div>
+        <div class="risk-item">
+          <div class="risk-label-row"><span class="risk-label">Readmission</span><span class="risk-val" style="color:var(--accent4)">11%</span></div>
+          <div class="risk-bar-bg"><div class="risk-bar" style="width:11%;background:var(--accent4)"></div></div>
+        </div>
+        <div class="risk-item">
+          <div class="risk-label-row"><span class="risk-label">Infection Rate</span><span class="risk-val" style="color:var(--accent3)">1.4%</span></div>
+          <div class="risk-bar-bg"><div class="risk-bar" style="width:14%;background:var(--accent3)"></div></div>
+        </div>
+        <div class="risk-item">
+          <div class="risk-label-row"><span class="risk-label">Satisfaction</span><span class="risk-val" style="color:var(--accent3)">88%</span></div>
+          <div class="risk-bar-bg"><div class="risk-bar" style="width:88%;background:var(--accent3)"></div></div>
+        </div>
+        <div class="risk-item">
+          <div class="risk-label-row"><span class="risk-label">Surgery Success</span><span class="risk-val" style="color:var(--accent3)">96%</span></div>
+          <div class="risk-bar-bg"><div class="risk-bar" style="width:96%;background:var(--accent3)"></div></div>
+        </div>
+      </div>
+    </div>
+  </div>
+
+  <!-- PATIENT TABLE -->
+  <div class="table-card">
+    <div class="chart-card-header">
+      <div>
+        <div class="chart-title">Patient Records — Synthetic Dataset</div>
+        <div class="chart-subtitle" id="tableCount">Showing all 30 records</div>
+      </div>
+      <div class="search-wrap">
+        <span class="search-icon">🔍</span>
+        <input class="search-input" type="text" id="searchInput" placeholder="Search patient, diagnosis..." oninput="filterTable()"/>
+      </div>
+    </div>
+    <div style="overflow-x:auto">
+    <table>
+      <thead>
+        <tr>
+          <th onclick="sortTable('id')" style="cursor:pointer">ID ↕</th>
+          <th onclick="sortTable('name')" style="cursor:pointer">Patient ↕</th>
+          <th onclick="sortTable('age')" style="cursor:pointer">Age ↕</th>
+          <th>Gender</th>
+          <th onclick="sortTable('dept')" style="cursor:pointer">Department ↕</th>
+          <th onclick="sortTable('diagnosis')" style="cursor:pointer">Diagnosis ↕</th>
+          <th onclick="sortTable('stay')" style="cursor:pointer">Stay (d) ↕</th>
+          <th>Month</th>
+          <th>Status</th>
+        </tr>
+      </thead>
+      <tbody id="patientTable"></tbody>
+    </table>
+    </div>
+  </div>
+
+</main>
+
+<script>
+// ===== SYNTHETIC DATASET =====
+const patients = [
+  {id:"P001",name:"Arun Sharma",age:45,gender:"M",dept:"Cardiology",diagnosis:"Hypertension",stay:5,month:"Jan",status:"Discharged"},
+  {id:"P002",name:"Priya Mehta",age:32,gender:"F",dept:"Neurology",diagnosis:"Migraine",stay:3,month:"Jan",status:"Admitted"},
+  {id:"P003",name:"Rahul Verma",age:58,gender:"M",dept:"Orthopedics",diagnosis:"Fracture",stay:7,month:"Jan",status:"Discharged"},
+  {id:"P004",name:"Sunita Rao",age:67,gender:"F",dept:"Cardiology",diagnosis:"Heart Failure",stay:10,month:"Feb",status:"Critical"},
+  {id:"P005",name:"Amit Kumar",age:12,gender:"M",dept:"Pediatrics",diagnosis:"Pneumonia",stay:4,month:"Feb",status:"Discharged"},
+  {id:"P006",name:"Deepa Nair",age:54,gender:"F",dept:"Oncology",diagnosis:"Breast Cancer",stay:14,month:"Feb",status:"Admitted"},
+  {id:"P007",name:"Vijay Patel",age:38,gender:"M",dept:"Emergency",diagnosis:"Appendicitis",stay:2,month:"Feb",status:"Discharged"},
+  {id:"P008",name:"Kavya Singh",age:29,gender:"F",dept:"Neurology",diagnosis:"Epilepsy",stay:6,month:"Mar",status:"Observation"},
+  {id:"P009",name:"Ravi Gupta",age:72,gender:"M",dept:"Cardiology",diagnosis:"Angina",stay:8,month:"Mar",status:"Admitted"},
+  {id:"P010",name:"Meena Joshi",age:48,gender:"F",dept:"Orthopedics",diagnosis:"Arthritis",stay:3,month:"Mar",status:"Discharged"},
+  {id:"P011",name:"Sanjay Pillai",age:63,gender:"M",dept:"Oncology",diagnosis:"Lung Cancer",stay:12,month:"Mar",status:"Critical"},
+  {id:"P012",name:"Ananya Das",age:8,gender:"F",dept:"Pediatrics",diagnosis:"Typhoid",stay:5,month:"Apr",status:"Discharged"},
+  {id:"P013",name:"Mohan Reddy",age:55,gender:"M",dept:"Emergency",diagnosis:"Stroke",stay:9,month:"Apr",status:"Critical"},
+  {id:"P014",name:"Rekha Iyer",age:41,gender:"F",dept:"Cardiology",diagnosis:"Arrhythmia",stay:4,month:"Apr",status:"Observation"},
+  {id:"P015",name:"Kiran Bose",age:34,gender:"M",dept:"Neurology",diagnosis:"Depression",stay:7,month:"Apr",status:"Admitted"},
+  {id:"P016",name:"Lalitha Kumar",age:60,gender:"F",dept:"Oncology",diagnosis:"Ovarian Cyst",stay:6,month:"May",status:"Discharged"},
+  {id:"P017",name:"Suresh Nair",age:47,gender:"M",dept:"Orthopedics",diagnosis:"Slip Disc",stay:5,month:"May",status:"Admitted"},
+  {id:"P018",name:"Pooja Shah",age:25,gender:"F",dept:"Emergency",diagnosis:"Asthma Attack",stay:2,month:"May",status:"Discharged"},
+  {id:"P019",name:"Anil Mishra",age:80,gender:"M",dept:"Cardiology",diagnosis:"Cardiac Arrest",stay:15,month:"May",status:"Critical"},
+  {id:"P020",name:"Shalini Tiwari",age:36,gender:"F",dept:"Neurology",diagnosis:"Anxiety",stay:4,month:"May",status:"Observation"},
+  {id:"P021",name:"Naresh Yadav",age:52,gender:"M",dept:"Oncology",diagnosis:"Colon Cancer",stay:11,month:"Jun",status:"Admitted"},
+  {id:"P022",name:"Usha Devi",age:70,gender:"F",dept:"Cardiology",diagnosis:"Hypertension",stay:6,month:"Jun",status:"Discharged"},
+  {id:"P023",name:"Rohit Jain",age:19,gender:"M",dept:"Emergency",diagnosis:"Fracture",stay:3,month:"Jun",status:"Discharged"},
+  {id:"P024",name:"Nandini Kaur",age:14,gender:"F",dept:"Pediatrics",diagnosis:"Dengue",stay:6,month:"Jun",status:"Admitted"},
+  {id:"P025",name:"Ramesh Choudhary",age:65,gender:"M",dept:"Orthopedics",diagnosis:"Knee Replacement",stay:8,month:"Jun",status:"Discharged"},
+  {id:"P026",name:"Geeta Pillai",age:43,gender:"F",dept:"Neurology",diagnosis:"Parkinson's",stay:9,month:"Jan",status:"Admitted"},
+  {id:"P027",name:"Tarun Bansal",age:30,gender:"M",dept:"Emergency",diagnosis:"Poisoning",stay:2,month:"Feb",status:"Discharged"},
+  {id:"P028",name:"Sita Menon",age:56,gender:"F",dept:"Oncology",diagnosis:"Cervical Cancer",stay:13,month:"Mar",status:"Critical"},
+  {id:"P029",name:"Dinesh Agarwal",age:44,gender:"M",dept:"Cardiology",diagnosis:"Chest Pain",stay:4,month:"Apr",status:"Observation"},
+  {id:"P030",name:"Ritu Sharma",age:27,gender:"F",dept:"Pediatrics",diagnosis:"Chickenpox",stay:4,month:"May",status:"Discharged"},
+];
+
+// ===== CHART DEFAULTS =====
+Chart.defaults.color = '#94a3b8';
+Chart.defaults.font.family = 'DM Sans';
+
+const palette = ['#00d4ff','#7c3aed','#10b981','#f59e0b','#ef4444','#ec4899'];
+
+// LINE CHART
+const lineCtx = document.getElementById('lineChart').getContext('2d');
+const lineChart = new Chart(lineCtx, {
+  type:'line',
+  data:{
+    labels:['Jan','Feb','Mar','Apr','May','Jun'],
+    datasets:[
+      {label:'Admissions',data:[210,245,198,267,230,298],borderColor:'#00d4ff',backgroundColor:'rgba(0,212,255,0.08)',tension:0.4,fill:true,pointBackgroundColor:'#00d4ff',pointRadius:5},
+      {label:'Discharges',data:[195,228,180,248,215,272],borderColor:'#10b981',backgroundColor:'rgba(16,185,129,0.05)',tension:0.4,fill:true,pointBackgroundColor:'#10b981',pointRadius:5}
+    ]
+  },
+  options:{responsive:true,plugins:{legend:{position:'top',labels:{usePointStyle:true,padding:16}}},scales:{x:{grid:{color:'rgba(31,45,69,0.8)'}},y:{grid:{color:'rgba(31,45,69,0.8)'}}}}
+});
+
+// PIE CHART
+const pieCtx = document.getElementById('pieChart').getContext('2d');
+const pieChart = new Chart(pieCtx, {
+  type:'doughnut',
+  data:{
+    labels:['Cardiology','Neurology','Orthopedics','Oncology','Pediatrics','Emergency'],
+    datasets:[{data:[310,185,160,210,95,288],backgroundColor:palette,borderWidth:2,borderColor:'#111827',hoverOffset:8}]
+  },
+  options:{responsive:true,plugins:{legend:{position:'bottom',labels:{padding:12,usePointStyle:true,font:{size:11}}}},cutout:'60%'}
+});
+
+// BAR CHART - Diagnosis
+const barCtx = document.getElementById('barChart').getContext('2d');
+const barChart = new Chart(barCtx, {
+  type:'bar',
+  data:{
+    labels:['Hypertension','Cancer','Fracture','Stroke','Pneumonia','Cardiac','Diabetes','Arthritis'],
+    datasets:[{label:'Cases',data:[198,167,143,112,98,87,134,76],backgroundColor:palette[0]+'99',borderColor:palette[0],borderWidth:1,borderRadius:6}]
+  },
+  options:{responsive:true,indexAxis:'y',plugins:{legend:{display:false}},scales:{x:{grid:{color:'rgba(31,45,69,0.8)'}},y:{grid:{display:false}}}}
+});
+
+// AGE CHART
+const ageCtx = document.getElementById('ageChart').getContext('2d');
+const ageChart = new Chart(ageCtx, {
+  type:'bar',
+  data:{
+    labels:['0-17','18-30','31-45','46-60','61-75','75+'],
+    datasets:[
+      {label:'Male',data:[48,82,156,198,165,89],backgroundColor:palette[0]+'99',borderRadius:4},
+      {label:'Female',data:[52,95,143,187,142,91],backgroundColor:palette[1]+'99',borderRadius:4}
+    ]
+  },
+  options:{responsive:true,plugins:{legend:{position:'top',labels:{usePointStyle:true}}},scales:{x:{stacked:false,grid:{display:false}},y:{grid:{color:'rgba(31,45,69,0.8)'}}}}
+});
+
+// ===== TABLE =====
+let sortCol = null, sortAsc = true;
+function renderTable(data) {
+  const tb = document.getElementById('patientTable');
+  tb.innerHTML = data.map(p => `
+    <tr>
+      <td style="color:var(--text3);font-family:'Syne',sans-serif;font-size:12px">${p.id}</td>
+      <td style="font-weight:500">${p.name}</td>
+      <td>${p.age}</td>
+      <td>${p.gender === 'M' ? '♂ Male' : '♀ Female'}</td>
+      <td style="color:var(--accent)">${p.dept}</td>
+      <td>${p.diagnosis}</td>
+      <td style="font-family:'Syne',sans-serif;font-weight:700">${p.stay}</td>
+      <td style="color:var(--text3)">${p.month}</td>
+      <td><span class="status-badge ${p.status.toLowerCase()}">${p.status}</span></td>
+    </tr>
+  `).join('');
+  document.getElementById('tableCount').textContent = `Showing ${data.length} of ${patients.length} records`;
+}
+
+function getFiltered() {
+  const dept = document.getElementById('deptFilter').value;
+  const month = document.getElementById('monthFilter').value;
+  const status = document.getElementById('statusFilter').value;
+  const q = document.getElementById('searchInput').value.toLowerCase();
+  return patients.filter(p =>
+    (dept === 'all' || p.dept === dept) &&
+    (month === 'all' || p.month === month) &&
+    (status === 'all' || p.status === status) &&
+    (q === '' || p.name.toLowerCase().includes(q) || p.diagnosis.toLowerCase().includes(q) || p.id.toLowerCase().includes(q))
+  );
+}
+
+function applyFilters() {
+  const filtered = getFiltered();
+  renderTable(filtered);
+  updateKPIs(filtered);
+  updateCharts(filtered);
+}
+
+function filterTable() { applyFilters(); }
+
+function sortTable(col) {
+  if(sortCol === col) sortAsc = !sortAsc; else { sortCol = col; sortAsc = true; }
+  const map = {id:'id',name:'name',age:'age',dept:'dept',diagnosis:'diagnosis',stay:'stay'};
+  const key = map[col];
+  const filtered = getFiltered().sort((a,b) => {
+    if(a[key] < b[key]) return sortAsc ? -1 : 1;
+    if(a[key] > b[key]) return sortAsc ? 1 : -1;
+    return 0;
+  });
+  renderTable(filtered);
+}
+
+function updateKPIs(data) {
+  document.getElementById('kpi-patients').textContent = data.length.toLocaleString();
+  const avg = data.length ? (data.reduce((s,p)=>s+p.stay,0)/data.length).toFixed(1) : '0';
+  document.getElementById('kpi-stay').textContent = avg;
+  const disc = data.filter(p=>p.status==='Discharged').length;
+  const rec = data.length ? Math.round((disc/data.length)*100) : 0;
+  document.getElementById('kpi-recovery').textContent = rec + '%';
+}
+
+function updateCharts(data) {
+  // Update pie
+  const depts = ['Cardiology','Neurology','Orthopedics','Oncology','Pediatrics','Emergency'];
+  pieChart.data.datasets[0].data = depts.map(d => data.filter(p=>p.dept===d).length);
+  pieChart.update();
+  // Update line
+  const months = ['Jan','Feb','Mar','Apr','May','Jun'];
+  lineChart.data.datasets[0].data = months.map(m => data.filter(p=>p.month===m).length);
+  lineChart.data.datasets[1].data = months.map(m => data.filter(p=>p.month===m&&p.status==='Discharged').length);
+  lineChart.update();
+}
+
+function setView(view, btn) {
+  document.querySelectorAll('.filter-btn').forEach(b=>b.classList.remove('active'));
+  btn.classList.add('active');
+}
+
+// INIT
+renderTable(patients);
+</script>
+</body>
+</html>
